@@ -22,6 +22,7 @@
       </div>
       <div class="form-actions">
         <button id="setup-button" type="button">New game</button>
+        <button id="rename-button" class="secondary" type="button">Edit names</button>
         <button id="edit-button" class="secondary" type="button">Edit board</button>
         <button id="save-button" class="secondary" type="button">Save game</button>
         <button id="load-button" class="secondary" type="button">Load saved game</button>
@@ -30,6 +31,7 @@
     <p id="status" class="trivia-status" role="status"></p>
     <section aria-labelledby="scores-heading">
       <h2 id="scores-heading">Scoreboard</h2>
+      <p id="turn-status" class="trivia-turn" role="status"></p>
       <p id="winner" class="trivia-status" role="status" hidden></p>
       <div id="scores" class="trivia-scores" aria-live="polite"></div>
     </section>
@@ -61,6 +63,17 @@
       <div id="names" class="form-grid"></div>
       <div class="form-actions">
         <button type="submit">Start game</button>
+        <button class="secondary" type="button" data-close>Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="rename" aria-labelledby="rename-title">
+    <form id="rename-form">
+      <h2 id="rename-title">Edit names</h2>
+      <div id="rename-fields" class="form-grid"></div>
+      <div class="form-actions">
+        <button type="submit">Save names</button>
         <button class="secondary" type="button" data-close>Cancel</button>
       </div>
     </form>
@@ -102,12 +115,12 @@
       <button type="submit">Open final clue</button>
     </form>
     <div id="clue-content" hidden>
+      <p id="clue-turn" class="trivia-turn"></p>
       <p id="question" class="trivia-question"></p>
       <div id="media"></div>
       <p id="answer" class="trivia-answer" hidden></p>
       <button id="reveal" class="secondary" type="button">Reveal answer</button>
       <form id="score-form" hidden>
-        <label>Score for <select id="entrant"></select></label>
         <div class="form-actions">
           <button type="submit" value="1">Correct</button>
           <button class="secondary" type="submit" value="-1">Incorrect</button>

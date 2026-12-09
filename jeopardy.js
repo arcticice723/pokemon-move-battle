@@ -56,6 +56,7 @@ let game = {
   mode: "Player",
   entrants: [{ name: "Player 1", score: 0 }, { name: "Player 2", score: 0 }],
   used: [],
+  turnIndex: 0,
   finished: false
 };
 let draft;
@@ -76,9 +77,11 @@ function labeledInput(label, input) {
 }
 
 function render() {
-  $("scores").replaceChildren(...game.entrants.map(entrant => {
+  $("turn-status").textContent = game.finished ? "" : `Turn: ${game.entrants[game.turnIndex].name}`;
+  $("scores").replaceChildren(...game.entrants.map((entrant, index) => {
     const score = element("div");
     score.className = "trivia-score";
+    if (!game.finished && index === game.turnIndex) score.setAttribute("aria-current", "true");
     score.append(element("span", entrant.name), element("strong", money(entrant.score)));
     return score;
   }));
@@ -114,18 +117,25 @@ function showWinner() {
     : `${winners.join(", ")} tie with ${money(highScore)}.`;
 }
 
-function renderNames(names) {
-  $("names").replaceChildren(...Array.from({ length: Number($("count").value) }, (_, index) => {
+const defaultName = (mode, index) => `${mode} ${index + 1}`;
+
+function renderNameFields(container, mode, names) {
+  container.replaceChildren(...names.map((name, index) => {
     const input = element("input");
-    const label = `${$("mode").value} ${index + 1}`;
+    const label = defaultName(mode, index);
     input.maxLength = 35;
     input.placeholder = label;
-    input.value = names[index] ?? "";
+    input.value = name;
     return labeledInput(label, input);
   }));
 }
 
-const enteredNames = () => Array.from($("names").querySelectorAll("input"), input => input.value);
+function renderNames(names) {
+  const fields = Array.from({ length: Number($("count").value) }, (_, index) => names[index] ?? "");
+  renderNameFields($("names"), $("mode").value, fields);
+}
+
+const enteredNames = container => Array.from(container.querySelectorAll("input"), input => input.value);
 $("setup-button").addEventListener("click", () => {
   $("mode").value = game.mode;
   $("count").value = game.entrants.length;
@@ -135,20 +145,35 @@ $("setup-button").addEventListener("click", () => {
   $("setup").showModal();
 });
 for (const id of ["mode", "count"]) {
-  $(id).addEventListener("change", () => renderNames(enteredNames()));
+  $(id).addEventListener("change", () => renderNames(enteredNames($("names"))));
 }
 $("setup-form").addEventListener("submit", event => {
   event.preventDefault();
   game.mode = $("mode").value;
-  game.entrants = enteredNames().map((name, index) => ({
-    name: name.trim() || `${game.mode} ${index + 1}`,
+  game.entrants = enteredNames($("names")).map((name, index) => ({
+    name: name.trim() || defaultName(game.mode, index),
     score: 0
   }));
   game.used = [];
+  game.turnIndex = 0;
   game.finished = false;
   $("setup").close();
   render();
   $("status").textContent = "New game started.";
+});
+
+$("rename-button").addEventListener("click", () => {
+  renderNameFields($("rename-fields"), game.mode, game.entrants.map(entrant => entrant.name));
+  $("rename").showModal();
+});
+$("rename-form").addEventListener("submit", event => {
+  event.preventDefault();
+  enteredNames($("rename-fields")).forEach((name, index) => {
+    game.entrants[index].name = name.trim() || defaultName(game.mode, index);
+  });
+  $("rename").close();
+  render();
+  $("status").textContent = "Names updated.";
 });
 
 const editingFinal = () => $("category").value === "final";
@@ -237,6 +262,7 @@ $("editor").addEventListener("close", () => {
 function displayClue() {
   $("wager-form").hidden = true;
   $("clue-content").hidden = false;
+  $("clue-turn").textContent = currentClue.id === undefined ? "" : `Turn: ${game.entrants[game.turnIndex].name}`;
   $("question").textContent = currentClue.question.trim() || (currentClue.image || currentClue.audio ? "" : "This clue is blank.");
   $("answer").textContent = currentClue.answer.trim() || "No answer has been entered.";
   $("answer").hidden = true;
@@ -295,9 +321,8 @@ $("reveal").addEventListener("click", () => {
   $("answer").hidden = false;
   $("reveal").hidden = true;
   if (currentClue.id !== undefined) {
-    $("entrant").replaceChildren(...game.entrants.map((entrant, index) => new Option(entrant.name, index)));
     $("score-form").hidden = false;
-    $("entrant").focus();
+    $("score-form").querySelector("button").focus();
     return;
   }
   $("results").replaceChildren(...game.entrants.map((entrant, index) => {
@@ -311,6 +336,7 @@ $("reveal").addEventListener("click", () => {
 
 function finishClue() {
   game.used.push(currentClue.id);
+  game.turnIndex = (game.turnIndex + 1) % game.entrants.length;
   const nextClue = currentClue.id;
   $("play").close();
   render();
@@ -323,8 +349,7 @@ $("score-form").addEventListener("submit", event => {
   event.preventDefault();
   const result = Number(event.submitter?.value);
   if (![-1, 0, 1].includes(result)) return;
-  const index = Number($("entrant").value);
-  game.entrants[index].score += currentClue.value * result;
+  game.entrants[game.turnIndex].score += currentClue.value * result;
   finishClue();
 });
 
@@ -373,7 +398,7 @@ async function savedGame(mode) {
 
 for (const [id, mode] of [["save-button", "readwrite"], ["load-button", "readonly"]]) {
   $(id).addEventListener("click", async () => {
-    const controls = ["setup-button", "edit-button", "save-button", "load-button", "final-button"];
+    const controls = ["setup-button", "rename-button", "edit-button", "save-button", "load-button", "final-button"];
     controls.forEach(control => { $(control).disabled = true; });
     $("board").inert = true;
     const saving = mode === "readwrite";
@@ -383,6 +408,7 @@ for (const [id, mode] of [["save-button", "readwrite"], ["load-button", "readonl
       else if (!saved) $("status").textContent = "There is no saved game in this browser yet.";
       else {
         game = saved;
+        game.turnIndex ??= game.used.length % game.entrants.length;
         $("status").textContent = "Saved game loaded.";
       }
     } catch {

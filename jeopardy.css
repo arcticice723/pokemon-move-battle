@@ -26,6 +26,9 @@
   border: 1px solid var(--line);
   border-radius: 12px;
 }
+.trivia-turn { color: var(--cyan); font-weight: 700; margin: 0 0 10px; }
+.trivia-turn:empty { display: none; }
+.trivia-score[aria-current="true"] { border-color: var(--cyan); background: #172b3b; }
 .trivia-score strong { color: var(--cyan); font-size: 1.35rem; }
 .trivia-section { margin-bottom: 12px; }
 .trivia-section span { color: var(--muted); }
