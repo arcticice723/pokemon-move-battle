@@ -396,7 +396,7 @@ function sendGuessState(code) {
    const pending=room.pendingQuestion;
    const answers=pending?Object.values(pending.answers):[];
    io.to(player.id).emit("guessState",{
-     players:publicPlayers(room),filters:room.filters,myCharacter:room.started?player.character:null,otherCharacters,
+     players:publicPlayers(room),filters:room.filters,mode:room.mode||'online',started:room.started,hostId:room.players[0]?.id,myCharacter:room.started?player.character:null,otherCharacters,
      currentTurnId:current?.id||null,currentTurnUsername:room.started?current?.username||null:null,isMyTurn:room.started&&!!current&&current.id===player.id&&!player.solved,
      solved:!!player.solved,finished:!!room.finished,
      pendingQuestion:pending?{question:pending.question,askerId:pending.askerId,askerUsername:pending.askerUsername,answers:answers.map(a=>({username:a.username,answer:a.answer})),required:room.players.filter(p=>p.id!==pending.askerId&&!p.solved).length,myAnswer:pending.answers[player.id]?.answer||null}:null
@@ -458,7 +458,7 @@ io.on("connection", socket => {
      const room=guessRooms[code];if(!room)return;const player=room.players.find(p=>p.resumeToken===token);if(!player)return;
      const oldId=player.id;if(player.disconnectTimer)clearTimeout(player.disconnectTimer);player.disconnectTimer=null;player.id=socket.id;if(socket.data.accountId){player.accountId=socket.data.accountId;player.avatarData=socket.data.avatarData||null;}
      if(room.pendingQuestion){if(room.pendingQuestion.askerId===oldId)room.pendingQuestion.askerId=socket.id;if(room.pendingQuestion.answers[oldId]){room.pendingQuestion.answers[socket.id]=room.pendingQuestion.answers[oldId];delete room.pendingQuestion.answers[oldId];}}
-     socket.join("guess:"+code);socket.emit("guessJoinSuccess",{roomCode:code,players:publicPlayers(room),filters:room.filters,myCharacter:room.started?player.character:null});sendGuessState(code);
+     socket.join("guess:"+code);socket.emit("guessJoinSuccess",{roomCode:code,players:publicPlayers(room),filters:room.filters,mode:room.mode||'online',myCharacter:room.started?player.character:null});sendGuessState(code);
    }
  });
  socket.on("startTimer", roomCode => {
@@ -478,7 +478,7 @@ io.on("connection", socket => {
  socket.on("createGuessRoom", data => {
    const username=cleanName(socket.data.accountUsername || data.username);if(!username){socket.emit("errorMessage","Enter a name first.");return;} const resumeToken=String(data.resumeToken||"");if(!resumeToken){socket.emit("errorMessage","Session token missing; refresh and try again.");return;}
    const roomCode=generateRoomCode(guessRooms);const filters={genre:String(data.genre||"all"),franchise:String(data.franchise||"all")};
-   guessRooms[roomCode]={roomCode,players:[{id:socket.id,username,resumeToken,accountId:socket.data.accountId||null,avatarData:socket.data.avatarData||null,disconnectTimer:null,character:null,solved:false}],maxPlayers:Math.max(2,Math.min(8,Number(data.maxPlayers)||2)),filters,started:false,finished:false,currentTurn:0,pendingQuestion:null,guessed:new Set()};
+   guessRooms[roomCode]={roomCode,players:[{id:socket.id,username,resumeToken,accountId:socket.data.accountId||null,avatarData:socket.data.avatarData||null,disconnectTimer:null,character:null,solved:false}],maxPlayers:Math.max(2,Math.min(8,Number(data.maxPlayers)||2)),filters,mode:data.mode==='local'?'local':'online',started:false,finished:false,currentTurn:0,pendingQuestion:null,guessed:new Set()};
    socket.join("guess:"+roomCode);socket.emit("guessRoomCreated",{roomCode,players:publicPlayers(guessRooms[roomCode]),filters,myCharacter:null});sendGuessState(roomCode);
  });
  socket.on("joinGuessRoom", data => {
@@ -488,13 +488,25 @@ io.on("connection", socket => {
    if(room.players.length>=room.maxPlayers){socket.emit("errorMessage","Room is full.");return;}
    if(room.players.some(p=>p.username.toLowerCase()===username.toLowerCase())){socket.emit("errorMessage","That name is already in the room.");return;}
    room.players.push({id:socket.id,username,resumeToken:String(data.resumeToken||""),accountId:socket.data.accountId||null,avatarData:socket.data.avatarData||null,disconnectTimer:null,character:null,solved:false});socket.join("guess:"+roomCode);
-   if(room.players.length>=2){room.started=true;assignCharacters(room);}
-   socket.emit("guessJoinSuccess",{roomCode,players:publicPlayers(room),filters:room.filters,myCharacter:room.started?room.players.find(p=>p.id===socket.id).character:null});sendGuessState(roomCode);
+   if(room.mode!=='local'&&room.players.length>=2){room.started=true;assignCharacters(room);}
+   socket.emit("guessJoinSuccess",{roomCode,players:publicPlayers(room),filters:room.filters,mode:room.mode||'online',myCharacter:room.started?room.players.find(p=>p.id===socket.id).character:null});sendGuessState(roomCode);
    io.to("guess:"+roomCode).emit("guessChat",{username:"Nexus",message:room.started?"Round started! Your character is assigned. Ask questions and make a guess.":"Waiting for another player."});
+ });
+ socket.on("startLocalGuessRound", data => {
+ const code=String(data.roomCode||"");const room=guessRooms[code];
+ if(!room||room.mode!=="local"||room.started||room.players[0]?.id!==socket.id)return;
+ if(room.players.length<2){socket.emit("errorMessage","At least two players are required.");return;}
+ room.started=true;room.currentTurn=0;assignCharacters(room);sendGuessState(code);
+ });
+ socket.on("passLocalGuessTurn", data => {
+ const code=String(data.roomCode||"");const room=guessRooms[code];
+ if(!room||room.mode!=="local"||!room.started||room.finished||room.pendingQuestion)return;
+ if(room.players[room.currentTurn]?.id!==socket.id)return;
+ nextGuessTurn(room);sendGuessState(code);
  });
  socket.on("askGuessQuestion", data => {
    const code=String(data.roomCode||"");const room=guessRooms[code];
-   if(!room||!room.started||room.finished)return;
+   if(!room||room.mode==='local'||!room.started||room.finished)return;
    const player=room.players.find(p=>p.id===socket.id);
    if(!player||player.solved)return;
    if(room.pendingQuestion){socket.emit("errorMessage","Finish answering the current question first.");return;}
