@@ -562,4 +562,5 @@ io.on("connection", socket => {
    }
  });;
 });
-server.listen(PORT,()=>console.log("Nexus server listening on port "+PORT));
+if(require.main===module)server.listen(PORT,()=>console.log("Nexus server listening on port "+PORT));
+module.exports=app;
