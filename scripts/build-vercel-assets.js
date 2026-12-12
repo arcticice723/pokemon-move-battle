@@ -4,7 +4,7 @@ const { brotliDecompressSync } = require("node:zlib");
 
 const root = path.join(__dirname, "..");
 const output = path.join(root, "public");
-const assets = ["styles.css", "character-guess.css", "character-guess.js", "music-guessing.css", "music-guessing.js", "junkyard-magnets-menu.js", "jeopardy.html", "jeopardy.css", "jeopardy.js"];
+const assets = ["styles.css", "character-guess.css", "character-guess.js", "music-guessing.css", "music-guessing.js", "junkyard-magnets-menu.js", "jeopardy.html", "jeopardy.css", "jeopardy.js", "scattergories.html", "scattergories.css", "scattergories.js"];
 
 fs.mkdirSync(path.join(output, "socket.io"), { recursive: true });
 for (const asset of assets) {
