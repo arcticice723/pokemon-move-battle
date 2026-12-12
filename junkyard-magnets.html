@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d18">
+  <title>Junkyard Magnets · Nexus</title>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    .junkyard-header { margin: 12px 0 20px; }
+    .junkyard-header h1 { margin: 0; font-size: clamp(2rem, 6vw, 3.25rem); line-height: 1.15; }
+    .junkyard-header p { margin: 8px 0 0; }
+    .junkyard-panel { max-width: 34rem; margin: 28px auto 48px; }
+    .junkyard-panel h2 { margin-top: 0; }
+    .junkyard-panel label { display: block; margin-bottom: 8px; }
+    .junkyard-panel input { max-width: 16rem; text-transform: uppercase; letter-spacing: .12em; }
+    .junkyard-code { display: block; margin: 10px 0; font: bold clamp(1.5rem, 6vw, 2.5rem) monospace; letter-spacing: .13em; }
+    .junkyard-game-bar, .junkyard-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+    .junkyard-game-bar { margin-bottom: 12px; }
+    .junkyard-frame { display: block; width: 100%; aspect-ratio: 8 / 5; border: 1px solid #35414d; border-radius: 12px; background: #141919; }
+    .junkyard-controls { margin: 14px 0 32px; }
+    .junkyard-controls p, .junkyard-game-bar p { margin: 0; }
+    .junkyard-controls kbd { color: inherit; font: inherit; font-weight: 700; }
+    .junkyard-error:empty { display: none; }
+    [hidden] { display: none !important; }
+  </style>
+  <script src="/socket.io/socket.io.js" defer></script>
+  <script src="/junkyard-magnets-menu.js" defer></script>
+</head>
+<body>
+  <header class="container topbar">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">N</span>NEXUS</a>
+    <nav class="nav" aria-label="Main navigation"><a href="/#games">All games</a></nav>
+  </header>
+  <main class="container">
+    <div class="junkyard-header">
+      <h1>Junkyard Magnets</h1>
+      <p>Haul scrap with a teammate and hit quota before the two-minute shift ends.</p>
+    </div>
+
+    <div class="panel junkyard-panel" id="menu">
+      <section id="modes" aria-labelledby="mode-title">
+        <h2 id="mode-title">Choose how to play</h2>
+        <div class="form-actions">
+          <button class="button" id="local">Local co-op</button>
+          <button class="button secondary" data-menu="online">Online co-op</button>
+        </div>
+        <p>Share one keyboard locally or join a private room from two computers.</p>
+      </section>
+      <section id="online" aria-labelledby="online-title" hidden>
+        <h2 id="online-title">Online co-op</h2>
+        <div class="form-actions">
+          <button class="button" id="create">Create room</button>
+          <button class="button secondary" data-menu="join">Join room</button>
+          <button class="button secondary" id="watch">Watch room</button>
+          <button class="button secondary" data-menu="modes">Back</button>
+        </div>
+      </section>
+      <form id="join" aria-labelledby="join-title" hidden>
+        <h2 id="join-title">Join a room</h2>
+        <label for="invite">Room code</label>
+        <input id="invite" maxlength="6" autocomplete="off" spellcheck="false" required pattern="[A-HJ-NP-Za-hj-np-z2-9]{6}">
+        <div class="form-actions">
+          <button class="button" id="join-button">Join room</button>
+          <button class="button secondary" id="watch-button" value="watch">Watch room</button>
+          <button class="button secondary" type="button" data-menu="online">Back</button>
+        </div>
+      </form>
+      <section id="lobby" aria-labelledby="lobby-title" hidden>
+        <h2 id="lobby-title">Private room</h2>
+        <span class="junkyard-code" id="room-code"></span>
+        <p id="room-status" role="status"></p>
+        <div class="form-actions">
+          <button class="button" id="start" disabled>Start shift</button>
+          <button class="button secondary" id="copy">Copy invite</button>
+          <button class="button secondary" id="copy-watch">Copy spectator link</button>
+          <button class="button secondary" data-leave>Leave room</button>
+        </div>
+      </section>
+      <p class="junkyard-error" id="menu-error" role="alert"></p>
+    </div>
+
+    <section id="play" aria-label="Game" hidden>
+      <div class="junkyard-game-bar">
+        <button class="button secondary" data-leave>Back to menu</button>
+        <a class="button secondary" id="full-window" href="/games/junkyard-magnets/index.html">Full-window play</a>
+        <button class="button secondary" id="copy-watch-game" hidden>Copy spectator link</button>
+        <p id="game-status" role="status"></p>
+      </div>
+      <iframe class="junkyard-frame" id="game" title="Play Junkyard Magnets" allowfullscreen></iframe>
+      <div class="junkyard-controls" id="local-controls">
+        <p>Player 1 uses <kbd>WASD</kbd> to drive and holds <kbd>E</kbd> to grab.</p>
+        <p>Player 2 uses the <kbd>arrow keys</kbd> to drive and holds <kbd>Enter</kbd> to grab.</p>
+      </div>
+      <div class="junkyard-controls" id="online-controls" hidden>
+        <p>Both players use <kbd>WASD</kbd> to drive and hold <kbd>Space</kbd> to grab.</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

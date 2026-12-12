@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090d18">
+  <title>Music Guessing | Nexus</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/music-guessing.css">
+  <script src="/music-guessing.js" defer></script>
+</head>
+<body>
+  <header class="container topbar">
+    <a class="brand" href="/"><span class="brand-mark">N</span>NEXUS</a>
+    <nav class="nav" aria-label="Main navigation"><a href="/#games">All games</a><a href="/account">Account</a></nav>
+  </header>
+  <main class="container music-page">
+    <section class="hero music-hero">
+      <h1 class="gradient-text">Music Guessing</h1>
+      <p>Listen to a clip and pick the track before time runs out. Play solo for a high score or invite friends to the same round.</p>
+    </section>
+    <p id="game-message" class="music-message" role="status" hidden></p>
+    <div class="music-layout">
+      <section id="setup" class="panel music-panel" aria-labelledby="pack-heading">
+        <h2 id="pack-heading">Choose a pack</h2>
+        <div id="modes" class="music-modes" role="group" aria-label="Pack category">
+          <button type="button" data-mode="artist" aria-pressed="true">Artist</button>
+          <button type="button" data-mode="album" aria-pressed="false">Album</button>
+          <button type="button" data-mode="genre" aria-pressed="false">Genre</button>
+          <button type="button" data-mode="game" aria-pressed="false">Game</button>
+          <button type="button" data-mode="series" aria-pressed="false">Game series</button>
+        </div>
+        <label for="pack-search">Search packs</label>
+        <input type="search" id="pack-search" placeholder="Search this category" autocomplete="off">
+        <div id="catalog" class="music-packs" role="group" aria-label="Available packs"></div>
+        <p class="music-note">Includes Creative Commons music, SuperTux soundtrack clips, and Nexus originals. <a href="/music-credits.html">Music credits</a></p>
+        <div class="form-actions">
+          <button type="button" id="play-solo" disabled>Play solo</button>
+          <button type="button" id="create-room" class="secondary" disabled>Create private room</button>
+        </div>
+        <p id="ranked-hint" class="music-note" hidden></p>
+        <form id="join-form" class="join-form">
+          <label for="room-code">Have a room code?</label>
+          <div class="join-controls">
+            <input id="room-code" name="code" placeholder="Enter code" minlength="10" maxlength="10" pattern="[0-9a-fA-F]{10}" required autocomplete="off" autocapitalize="characters">
+            <button class="secondary" id="join-button" disabled>Join room</button>
+          </div>
+        </form>
+        <p id="signin-hint" class="music-note" hidden><a href="/account">Sign in with Nexus</a> to play with friends and save ranked scores.</p>
+      </section>
+      <section id="play" class="panel music-panel" aria-labelledby="play-heading" hidden>
+        <div class="music-play-header">
+          <h2 id="play-heading" tabindex="-1"></h2>
+          <button type="button" class="secondary" id="back">Back to packs</button>
+        </div>
+        <div id="room-info" hidden>
+          <p id="room-label"></p>
+          <p id="room-invite" hidden><button type="button" class="secondary" id="copy-invite">Copy invite link</button></p>
+          <p id="room-status" role="status"></p>
+          <ol id="room-scores" class="music-results" aria-label="Room scores"></ol>
+          <button type="button" id="start-room" hidden>Start game</button>
+        </div>
+        <div id="summary" hidden>
+          <p id="summary-text" role="status"></p>
+        </div>
+        <div id="round" hidden>
+          <div class="music-statline">
+            <span id="progress"></span>
+            <span id="score"></span>
+            <span id="streak"></span>
+            <span id="remaining" aria-label="Time remaining"></span>
+          </div>
+          <progress id="clock" max="20" value="20" aria-label="Time remaining"></progress>
+          <audio id="clip-player" controls preload="auto" aria-label="Mystery audio clip" hidden></audio>
+          <p id="clip-error" class="music-note" hidden>Audio could not be loaded. <button type="button" class="secondary" id="retry-audio">Retry clip</button></p>
+          <h3 id="question">Which track is playing?</h3>
+          <div id="answers" class="music-answers" role="group" aria-labelledby="question"></div>
+          <p id="feedback" role="status" class="music-feedback"></p>
+          <button type="button" id="next" hidden>Next track</button>
+        </div>
+      </section>
+      <aside class="panel music-panel" aria-labelledby="ranking-heading">
+        <h2 id="ranking-heading">Leaderboard</h2>
+        <label for="scope">Show</label>
+        <select id="scope">
+          <option value="global">Global</option>
+          <option value="friends">Friends</option>
+          <option value="personal">Personal best</option>
+        </select>
+        <label class="music-checkbox"><input type="checkbox" id="pack-ranking"> Selected pack only</label>
+        <p id="ranking-status" class="music-note" role="status"></p>
+        <ol id="ranking" class="music-results"></ol>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

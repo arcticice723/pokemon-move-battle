@@ -1,0 +1,168 @@
+.music-page {
+  padding-bottom: 4rem;
+}
+.music-hero {
+  padding: 3rem 0 1.5rem;
+}
+.music-hero h1 {
+  font-size: clamp(2.5rem, 7vw, 4.5rem);
+}
+.music-hero p {
+  max-width: 58ch;
+}
+.music-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, .54fr);
+  align-items: start;
+  gap: 1.1rem;
+}
+.music-panel {
+  min-width: 0;
+}
+.music-panel h2 {
+  margin: 0 0 .6rem;
+}
+.music-page [hidden] {
+  display: none !important;
+}
+.music-page button:disabled {
+  opacity: .6;
+  filter: none;
+  transform: none;
+  cursor: default;
+}
+.music-page :focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+}
+.music-modes, .music-statline, .music-play-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  align-items: center;
+}
+.music-modes button, .music-packs button, .music-answers button {
+  background: var(--panel2);
+  border-color: var(--line);
+}
+.music-modes button {
+  padding: .45rem .7rem;
+}
+.music-modes button[aria-pressed="true"], .music-packs button[aria-pressed="true"] {
+  background: #372e76;
+  border-color: #aa9cff;
+}
+.music-packs, .music-answers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: .7rem;
+  gap: .55rem;
+}
+.music-packs button, .music-answers button {
+  text-align: left;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.music-packs small, .music-note {
+  font-size: .86rem;
+  color: #b5c1d7;
+}
+.music-note a {
+  color: var(--cyan);
+  text-decoration: underline;
+}
+.music-message {
+  padding: .65rem .9rem;
+  border-radius: .6rem;
+  background: var(--panel2);
+  color: var(--text);
+}
+.join-form {
+  margin-top: 1.2rem;
+  padding-top: .45rem;
+  border-top: 1px solid var(--line);
+}
+.join-controls {
+  display: flex;
+  gap: .55rem;
+}
+.join-controls input {
+  max-width: 16rem;
+  min-width: 0;
+}
+.join-controls button {
+  flex-shrink: 0;
+}
+.music-checkbox {
+  display: flex;
+  gap: .45rem;
+  align-items: center;
+}
+.music-checkbox input {
+  width: auto;
+  accent-color: var(--accent);
+}
+.music-results {
+  display: grid;
+  gap: .4rem;
+  padding-left: 1.75rem;
+  overflow-wrap: anywhere;
+}
+.music-results li {
+  padding: .3rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.music-results strong {
+  color: var(--cyan);
+}
+.music-play-header {
+  justify-content: space-between;
+  margin-bottom: .8rem;
+}
+.music-play-header h2 {
+  margin: 0;
+}
+.music-statline {
+  justify-content: space-between;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-size: .9rem;
+}
+.music-panel progress {
+  width: 100%;
+  height: .55rem;
+  margin: .5rem 0 1rem;
+  accent-color: var(--accent);
+}
+.music-panel audio {
+  width: 100%;
+  margin: .4rem 0;
+}
+.music-answers button[data-result="correct"] {
+  background: #163e3b;
+  border-color: var(--cyan);
+  opacity: 1;
+}
+.music-answers button[data-result="wrong"] {
+  background: #4d263d;
+  border-color: var(--pink);
+  opacity: 1;
+}
+.music-feedback {
+  color: var(--text);
+  min-height: 1.5em;
+  margin-bottom: .5rem;
+}
+@media (max-width: 730px) {
+  .music-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 420px) {
+  .music-panel {
+    padding: 1rem;
+  }
+  .music-packs, .music-answers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

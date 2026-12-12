@@ -1,73 +1,219 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Who Am I? — Nexus</title><link rel="stylesheet" href="/styles.css"></head><body><header class="container topbar"><a class="brand" href="/"><span class="brand-mark">N</span>NEXUS</a><div class="topbar-actions"><input id="topRoomCode" class="top-room-code" maxlength="5" inputmode="numeric" autocomplete="off" aria-label="Room code" placeholder="Enter room code"><button id="topJoinBtn" class="secondary" type="button">Join room</button><a class="button secondary" href="/">All games</a><a class="top-profile" id="topProfileLink" href="/account" aria-label="Open account" title="Account"><span id="topProfileInitial">N</span><img id="topProfileAvatar" alt="" class="hidden"></a></div></header><main class="container" style="padding:34px 0 60px"><div class="eyebrow">Nexus party games</div><h1 style="font-size:clamp(2.5rem,6vw,4rem)">Who <span class="gradient-text">Am I?</span></h1><p>Get a mystery character. Ask questions, read the clues, and guess who everyone is.</p>
-<section id="lobby" class="panel"><h2>Create or join a room</h2><label for="playMode">Play mode</label><select id="playMode"><option value="online">Online — in-game questions and answers</option><option value="local">Local / voice — speak together or over a call</option></select><p id="modeDescription">Online mode uses in-game questions and answers.</p><div class="form-grid"><div><label for="username">Your name</label><input id="username" maxlength="20" placeholder="Player name"></div><div><label for="roomCodeInput">Joining a room</label><p style="margin:6px 0">Enter the 5-digit room code in the top bar, then select Join room.</p></div></div><div class="filters"><div><label for="genre">Genre</label><select id="genre"><option value="all">All genres</option><option>Anime</option><option>Video Games</option><option>Movies</option><option>TV</option><option>Cartoons</option><option>Comics</option></select></div><div><label for="franchise">Franchise</label><select id="franchise"><option value="all">All franchises</option><option>Pokémon</option><option>Marvel</option><option>DC</option><option>Nintendo</option><option>Sonic</option><option>Minecraft</option><option>Anime</option><option>Disney</option></select></div><div><label for="maxPlayers">Players</label><select id="maxPlayers"><option value="2">2 players</option><option value="3">3 players</option><option value="4">4 players</option><option value="5">5 players</option><option value="6">6 players</option><option value="7">7 players</option><option value="8">8 players</option></select></div></div><div class="form-actions"><button id="createBtn">Create room</button><button class="secondary" id="joinBtn">Join room</button></div><div id="status" class="status" role="status"></div></section>
-<section id="game" class="hidden" style="margin-top:18px"><div class="panel"><div class="section-head"><div><div class="eyebrow">Your room</div><div id="roomCode" class="room-code">-----</div></div><button id="copyBtn" class="secondary">Copy code</button></div><div id="players" class="players"></div><p id="filterSummary"></p><div id="localStartArea" class="hidden"><p id="localWaiting"></p><button id="startLocalBtn" type="button">Start local round</button></div></div><div class="game-layout" style="margin-top:18px"><section class="panel"><div class="eyebrow">Your mystery character</div><h2 id="myCharacter">Waiting for players…</h2><p id="characterHint">Your character is hidden from you. Other players can see it.</p><div id="otherCharacters" class="players"></div><hr style="border-color:var(--line);margin:20px 0">
-<div class="turn-panel">
-  <div class="eyebrow">Turn-based round</div><div id="localInstructions" class="hidden"><p>Ask a yes-or-no question out loud or over your call. Others answer verbally. Enter a guess below, or pass when finished.</p><div class="form-actions"><button id="passLocalBtn" class="secondary" type="button" disabled>End turn / next player</button></div></div><h3 id="turnStatus">Waiting for another player…</h3>
-  <p id="turnHelp">On your turn, ask one yes-or-no question or make a guess.</p>
-  <form id="questionForm"><label for="questionInput">Ask the room a question</label><input id="questionInput" maxlength="180" placeholder="Does my character use a sword?" required><div class="form-actions"><button id="askQuestionBtn" type="submit" disabled>Ask question</button></div></form>
-  <div id="pendingQuestion" class="question-box hidden"><strong id="pendingQuestionText"></strong><p id="answerProgress">Waiting for answers…</p><div id="answerButtons" class="form-actions"><button type="button" data-answer="Yes">Yes</button><button type="button" data-answer="No" class="secondary">No</button><button type="button" data-answer="Not sure" class="secondary">Not sure</button></div><div id="submittedAnswer" class="status"></div></div>
-  <div id="questionResult" class="question-result hidden" aria-live="polite"></div>
-</div>
-<div id="onlineChatArea"><hr style="border-color:var(--line);margin:20px 0"><h3>Room chat</h3><form id="chatForm"><input id="chatInput" maxlength="180" placeholder="Chat with the other players…" required><div class="form-actions"><button type="submit" class="secondary">Send chat</button></div></form><div id="chatLog" class="chat-log" aria-live="polite"></div></div></section><section class="panel"><div class="eyebrow">Make your guess</div><h2>Who is your character?</h2><label for="guessInput">Character name</label><input id="guessInput" maxlength="60" placeholder="Enter a character"><div class="form-actions"><button id="guessBtn" disabled>Submit guess</button></div><div id="guessStatus" class="status"></div><p style="font-size:.85rem">Enter a guess on your turn. Correct guesses are announced to the room.</p></section></div></section></main><footer class="footer"><div class="container footer-inner"><div>NEXUS <span class="footer-tagline">A small hub for big rivalries.</span></div><nav class="footer-links" aria-label="Legal and policies"><a href="/legal.html#privacy">Privacy Policy</a><a href="/legal.html#terms">Terms of Service</a><a href="/legal.html#community">Community Guidelines</a><a href="/legal.html#purchases">Purchases &amp; Refunds</a></nav></div></footer><script src="/socket.io/socket.io.js"></script><script>
-const socket=io();const $=id=>document.getElementById(id);let myId=null;let myCharacter=null;let roomCode='';const SESSION_KEY='nexusSession';let resumeToken='';
-function freshResumeToken(){return (window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2)}
-function saveCharacterSession(){localStorage.setItem(SESSION_KEY,JSON.stringify({game:'character',roomCode,username:$('username').value.trim(),resumeToken}))}
-let isMyTurn=false;let pendingQuestion=null;let mySolved=false;let roundFinished=false;let gameMode='online';
-function filters(){return {genre:$('genre').value,franchise:$('franchise').value,maxPlayers:Number($('maxPlayers').value),mode:$('playMode').value}}
-function identity(){const username=$('username').value.trim();if(!username){$('status').textContent='Enter your name first, then use Join room in the top bar.';$('lobby').scrollIntoView({behavior:'smooth',block:'start'});$('username').focus();return null}return username}
-function joinRoomFromTopBar(){const username=identity();const code=$('topRoomCode').value.trim();if(!code){$('status').textContent='Enter the 5-digit room code in the top bar.';$('topRoomCode').focus();return}if(!/^\d{5}$/.test(code)){$('status').textContent='Room codes must be 5 digits.';$('topRoomCode').focus();return}if(username){resumeToken=freshResumeToken();$('status').textContent='Joining room '+code+'…';socket.emit('joinGuessRoom',{username,roomCode:code,resumeToken})}}
-$('playMode').onchange=()=>{$('modeDescription').textContent=$('playMode').value==='local'?'Everyone joins on their own device. Speak in person or on a call; the host starts the round.':'Online mode uses in-game questions and answers.'};
-$('createBtn').onclick=()=>{const username=identity();if(username){resumeToken=freshResumeToken();socket.emit('createGuessRoom',{username,...filters(),resumeToken})}};
-$('joinBtn').onclick=joinRoomFromTopBar;$('topJoinBtn').onclick=joinRoomFromTopBar;$('topRoomCode').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoomFromTopBar()});
-socket.on('connect',()=>{myId=socket.id;try{const saved=JSON.parse(localStorage.getItem(SESSION_KEY)||'null');if(saved&&saved.game==='character'&&saved.roomCode&&saved.resumeToken){roomCode=saved.roomCode;resumeToken=saved.resumeToken;$('username').value=saved.username||'';$('topRoomCode').value=roomCode;$('status').textContent='Rejoining your room…';socket.emit('resumeRoom',{game:'character',roomCode,resumeToken});}}catch{}});socket.on('connect_error',()=>{$('status').textContent='Could not connect to the game server. Refresh and try again.'});socket.on('errorMessage',m=>{$('status').textContent=m;$('guessStatus').textContent=m});
-function enter(data){gameMode=data.mode||gameMode;roomCode=data.roomCode;if(!resumeToken){try{resumeToken=JSON.parse(localStorage.getItem(SESSION_KEY)||'{}').resumeToken||''}catch{}}saveCharacterSession();$('topRoomCode').value=roomCode;myCharacter=data.myCharacter;$('lobby').classList.add('hidden');$('game').classList.remove('hidden');$('roomCode').textContent=roomCode;$('filterSummary').textContent='Mode: '+(gameMode==='local'?'Local / voice':'Online')+' · Pool: '+data.filters.genre+' · '+data.filters.franchise+' · '+data.players.length+' player(s)';renderPlayers(data.players);$('myCharacter').textContent=data.myCharacter?'Mystery character assigned':'Waiting for another player…';$('characterHint').textContent=data.myCharacter?'Others can see your character, but you cannot.':'The game starts when another player joins.'}
-socket.on('guessRoomCreated',enter);socket.on('guessJoinSuccess',enter);
-function renderPlayers(players){$('players').replaceChildren();players.forEach(p=>{const el=document.createElement('div');el.className='player-chip';el.style.display='flex';el.style.alignItems='center';el.style.gap='8px';if(p.avatarData){const img=document.createElement('img');img.src=p.avatarData;img.alt='';img.style.cssText='width:30px;height:30px;border-radius:50%;object-fit:cover';el.appendChild(img)}const label=document.createElement('span');label.textContent=p.username+(p.id===myId?' (you)':'');el.appendChild(label);$('players').appendChild(el)})}
-function renderQuestionState(q){
- pendingQuestion=q;
- const box=$('pendingQuestion');
- if(!q){box.classList.add('hidden');$('submittedAnswer').textContent='';return}
- box.classList.remove('hidden');$('pendingQuestionText').textContent=q.askerUsername+' asks: “'+q.question+'”';
- $('answerProgress').textContent='Answers received: '+q.answers.length+' / '+q.required;
- $('answerButtons').classList.toggle('hidden',q.askerId===myId||!!q.myAnswer||mySolved||roundFinished);
- $('submittedAnswer').textContent=q.myAnswer?'Your answer: '+q.myAnswer:'';
-}
-socket.on('guessState',data=>{
- gameMode=data.mode||'online';const local=gameMode==='local';
- $('localInstructions').classList.toggle('hidden',!local||!data.started);
- $('onlineChatArea').classList.toggle('hidden',local);
- $('localStartArea').classList.toggle('hidden',!local||!!data.started);
- $('startLocalBtn').classList.toggle('hidden',data.hostId!==myId);
- $('startLocalBtn').disabled=data.players.length<2;
- $('localWaiting').textContent=data.hostId===myId?'Invite everyone with the room code, then start.':'Waiting for the host to start.';
- $('passLocalBtn').disabled=!local||!data.started||!data.isMyTurn||data.solved||data.finished;
- if(data.players){renderPlayers(data.players);$('filterSummary').textContent='Mode: '+(local?'Local / voice':'Online')+' · Pool: '+data.filters.genre+' · '+data.filters.franchise+' · '+data.players.length+' player(s)'}
- if(data.myCharacter){myCharacter=data.myCharacter;$('myCharacter').textContent='Mystery character assigned'}
- if(data.otherCharacters){$('otherCharacters').innerHTML='';data.otherCharacters.forEach(p=>{const el=document.createElement('div');el.className='player-chip';el.textContent=p.username+': '+p.character+(p.solved?' · guessed':'');$('otherCharacters').appendChild(el)})}
- isMyTurn=!!data.isMyTurn;mySolved=!!data.solved;roundFinished=!!data.finished;
- $('turnStatus').textContent=roundFinished?'Round complete':mySolved?'You guessed your character!':data.currentTurnUsername?(isMyTurn?'Your turn, '+data.currentTurnUsername+'!':data.currentTurnUsername+' is taking a turn'):'Waiting for another player…';
- $('turnHelp').textContent=roundFinished?'Everyone has finished this round.':mySolved?'You are done for this round. Watch the remaining players.':local?(isMyTurn?'Ask out loud, then guess or end your turn.':'Answer out loud; wait for your turn.'):isMyTurn?'Ask one question for the other players to answer, or make a guess.':'Wait for your turn. If a question is active, answer it below.';
- $('questionForm').classList.toggle('hidden',local||roundFinished||mySolved);
- $('askQuestionBtn').disabled=local||!isMyTurn||!!data.pendingQuestion||roundFinished||mySolved;
- $('guessBtn').disabled=!isMyTurn||!!data.pendingQuestion||roundFinished||mySolved;
- if(data.pendingQuestion)renderQuestionState(data.pendingQuestion);else renderQuestionState(null);
- if(roundFinished){$('guessStatus').textContent='Round complete.';$('myCharacter').textContent=mySolved?'You guessed your character!':'Round complete';}
-});
-$('startLocalBtn').onclick=()=>socket.emit('startLocalGuessRound',{roomCode});
-$('passLocalBtn').onclick=()=>socket.emit('passLocalGuessTurn',{roomCode});
-$('questionForm').onsubmit=e=>{e.preventDefault();const question=$('questionInput').value.trim();if(!question)return;if(!isMyTurn){$('turnStatus').textContent='Wait for your turn to ask a question.';return}socket.emit('askGuessQuestion',{roomCode,question});$('questionInput').value=''};
-document.querySelectorAll('[data-answer]').forEach(button=>button.addEventListener('click',()=>{if(!pendingQuestion||pendingQuestion.askerId===myId||pendingQuestion.myAnswer)return;socket.emit('answerGuessQuestion',{roomCode,answer:button.dataset.answer});$('submittedAnswer').textContent='Answer submitted: '+button.dataset.answer;document.querySelectorAll('[data-answer]').forEach(b=>b.disabled=true)}));
-socket.on('guessQuestion',d=>{$('questionResult').classList.add('hidden');$('questionResult').textContent='';$('pendingQuestionText').textContent=d.askerUsername+' asks: “'+d.question+'”';});
-socket.on('guessQuestionResult',d=>{const lines=d.answers.map(a=>a.username+': '+a.answer);$('questionResult').textContent='Answers to '+d.askerUsername+'’s question:\n'+d.question+'\n'+(lines.join('\n')||'No answers received.');$('questionResult').classList.remove('hidden');$('pendingQuestion').classList.add('hidden');document.querySelectorAll('[data-answer]').forEach(b=>b.disabled=false)});
-socket.on('guessAnswerProgress',d=>{$('answerProgress').textContent='Answers received: '+d.count+' / '+d.required});
-socket.on('guessChat',m=>{const el=document.createElement('div');el.className='chat-message';const b=document.createElement('b');b.textContent=m.username+': ';el.appendChild(b);el.appendChild(document.createTextNode(m.message));$('chatLog').appendChild(el);$('chatLog').scrollTop=$('chatLog').scrollHeight});
-socket.on('guessQuestionResult',d=>{});
-$('chatForm').onsubmit=e=>{e.preventDefault();const message=$('chatInput').value.trim();if(message){socket.emit('guessChat',{roomCode,message});$('chatInput').value=''}};
-$('guessBtn').onclick=()=>{const guess=$('guessInput').value.trim();if(!guess)return;if(!isMyTurn){$('guessStatus').textContent='Wait for your turn to guess.';return}$('guessStatus').textContent='Checking guess…';socket.emit('guessCharacter',{roomCode,guess});$('guessInput').value=''};
-socket.on('guessResult',d=>{$('guessStatus').textContent=d.correct?'Correct! You guessed '+d.character+'.':'Not quite. Your turn is over; wait for your next turn.'});
-socket.on('guessWinner',d=>{$('guessStatus').textContent=d.username+' guessed '+d.character+'!';});
-socket.on('guessGameOver',d=>{$('turnStatus').textContent='Round complete';$('turnHelp').textContent=d.message;$('questionForm').classList.add('hidden');$('guessBtn').disabled=true});
-$('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(roomCode);$('status').textContent='Room code copied.'}catch{$('status').textContent='Room code: '+roomCode}};
-</script><script>
-(async()=>{const link=document.getElementById('topProfileLink');if(!link)return;try{const r=await fetch('/api/auth/me',{credentials:'same-origin'});if(!r.ok)return;const data=await r.json();const a=data.account;if(!a)return;const img=document.getElementById('topProfileAvatar');const initial=document.getElementById('topProfileInitial');if(a.avatarData){img.src=a.avatarData;img.classList.remove('hidden');if(initial)initial.classList.add('hidden');}else if(initial){initial.textContent=(a.username||'N').slice(0,1).toUpperCase();}link.title='Account: '+a.username;link.setAttribute('aria-label','Account: '+a.username);}catch{}})();
-</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Who Am I? — Nexus</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/character-guess.css">
+  <script src="/socket.io/socket.io.js" defer></script>
+  <script src="/character-guess.js" defer></script>
+</head>
+<body class="guess-page">
+  <header class="container topbar">
+    <a class="brand" href="/"><span class="brand-mark">N</span>NEXUS</a>
+    <nav class="topbar-actions" aria-label="Site navigation">
+      <a class="button secondary" href="/">All games</a>
+      <a class="top-profile" id="topProfileLink" href="/account" aria-label="Open account" title="Account">
+        <span id="topProfileInitial">N</span><img id="topProfileAvatar" alt="" class="hidden">
+      </a>
+    </nav>
+  </header>
+
+  <main class="container guess-main">
+    <section id="entry" class="guess-entry guess-panel" aria-labelledby="entryTitle">
+      <div class="eyebrow">Nexus party games</div>
+      <h1 id="entryTitle">Who <span class="gradient-text">Am I?</span></h1>
+      <div id="modeMenu">
+        <p>Ask yes-or-no questions to figure out your mystery character.</p>
+        <div class="guess-actions">
+          <a class="button" href="?mode=solo">Singleplayer</a>
+          <a class="button secondary" href="?mode=multiplayer">Multiplayer</a>
+        </div>
+      </div>
+      <div id="multiplayerMenu" class="hidden">
+        <h2>Multiplayer</h2>
+        <div class="guess-actions">
+          <a class="button" href="?mode=create">Create room</a>
+          <a class="button secondary" href="?mode=join">Join room</a>
+        </div>
+        <a class="guess-back" href="/character-guess">Back</a>
+      </div>
+      <form id="createForm" class="hidden">
+        <h2>Create room</h2>
+        <label for="username">Your display name</label>
+        <input id="username" maxlength="20" autocomplete="nickname" placeholder="Display name" required>
+        <label for="playMode">How will you ask questions?</label>
+        <select id="playMode">
+          <option value="online">Type in the game</option>
+          <option value="local">Local verbal · speak in person or on a call</option>
+        </select>
+        <button id="createBtn" class="guess-create">Create room</button>
+        <a class="guess-back" href="?mode=multiplayer">Back</a>
+      </form>
+      <form id="joinForm" class="hidden">
+        <h2>Join room</h2>
+        <label for="roomCodeInput">Room code</label>
+        <div class="guess-inline">
+          <input id="roomCodeInput" maxlength="5" inputmode="numeric" autocomplete="off" placeholder="5-digit code" required>
+          <button id="joinBtn">Enter</button>
+        </div>
+        <a class="guess-back" href="?mode=multiplayer">Back</a>
+      </form>
+      <div id="soloGame" class="hidden">
+        <h2>Singleplayer</h2>
+        <p>Guess the mystery character using as few clues as possible.</p>
+        <ol id="soloClues" class="guess-solo-clues"></ol>
+        <form id="soloForm">
+          <label for="soloGuess">Character name</label>
+          <div class="guess-inline">
+            <input id="soloGuess" maxlength="60" autocomplete="off" required>
+            <button>Guess</button>
+          </div>
+        </form>
+        <p id="soloFeedback" role="status"></p>
+        <div class="guess-actions">
+          <button id="soloHint" type="button" class="secondary">Next clue</button>
+          <button id="soloNext" type="button" class="secondary">New character</button>
+        </div>
+        <a class="guess-back" href="/character-guess">Back</a>
+      </div>
+      <p id="entryStatus" class="guess-feedback" role="status"></p>
+    </section>
+
+    <section id="room" class="hidden" aria-labelledby="roomTitle">
+      <header class="guess-room-header">
+        <div>
+          <p class="guess-room-phase"><span class="guess-dot" aria-hidden="true"></span><span id="roomPhase">Lobby open</span></p>
+          <h1 id="roomTitle" tabindex="-1">Who Am I?</h1>
+        </div>
+        <div class="guess-room-actions">
+          <button id="copyBtn" type="button" class="secondary guess-code" aria-label="Copy room code">
+            <span>Room code</span><strong id="roomCode"></strong><span id="copyLabel">Copy</span>
+          </button>
+          <button id="leaveBtn" type="button" class="secondary">Leave room</button>
+        </div>
+      </header>
+      <p id="roomStatus" class="guess-feedback" role="status"></p>
+
+      <div class="guess-room-grid">
+        <section class="guess-panel guess-roster" aria-labelledby="playersTitle">
+          <div class="guess-panel-heading"><h2 id="playersTitle">Players</h2><span id="playerCount"></span></div>
+          <ul id="players" class="guess-member-list"></ul>
+          <div class="guess-panel-heading"><h2 id="spectatorsTitle">Spectators</h2><span id="spectatorCount"></span></div>
+          <ul id="spectators" class="guess-member-list" aria-labelledby="spectatorsTitle"></ul>
+        </section>
+
+        <section class="guess-panel guess-match" aria-labelledby="matchTitle">
+          <div class="guess-panel-heading"><h2 id="matchTitle">Match</h2><span id="matchTopic"></span></div>
+          <div id="waiting" class="guess-waiting">
+            <div class="guess-mystery" aria-hidden="true"><span>?</span></div>
+            <h3 id="lobbyTitle">Waiting for players</h3>
+            <p id="lobbyHelp"></p>
+            <div class="guess-actions">
+              <button id="roleBtn" type="button" class="secondary">Take a seat</button>
+              <button id="startBtn" type="button" class="hidden">Start round</button>
+            </div>
+          </div>
+
+          <div id="activeMatch" class="guess-active hidden">
+            <div class="guess-turn">
+              <div><h3 id="turnTitle"></h3><p id="turnHelp"></p></div>
+              <span id="clock" class="guess-clock" role="timer" aria-label="Time remaining"></span>
+            </div>
+            <ul id="characters" class="guess-characters" aria-label="Round characters"></ul>
+            <button id="reopenTurn" type="button" class="secondary hidden">Open turn</button>
+
+            <section id="pendingQuestion" class="guess-question hidden" aria-labelledby="pendingQuestionText">
+              <h4 id="pendingQuestionText"></h4>
+              <p id="answerProgress"></p>
+              <div id="answerButtons" class="guess-actions">
+                <button type="button" data-answer="Yes">Yes</button>
+                <button type="button" data-answer="No" class="secondary">No</button>
+                <button type="button" data-answer="Not sure" class="secondary">Not sure</button>
+              </div>
+              <p id="submittedAnswer" class="hidden"></p>
+            </section>
+            <section id="questionResult" class="guess-question hidden" aria-live="polite">
+              <h4 id="resultQuestion"></h4>
+              <ul id="resultAnswers" class="guess-answers"></ul>
+              <p id="resultNote" class="hidden"></p>
+            </section>
+            <button id="resetBtn" type="button" class="hidden">Return to lobby</button>
+          </div>
+        </section>
+
+        <div class="guess-sidebar">
+          <section class="guess-panel" aria-labelledby="settingsTitle">
+            <div class="guess-panel-heading"><h2 id="settingsTitle">Game settings</h2></div>
+            <form id="settingsForm">
+              <fieldset id="settingsFields" disabled>
+                <label for="genre">Topic <select id="genre" name="genre"></select></label>
+                <label for="franchise">Franchise <select id="franchise" name="franchise"></select></label>
+                <label for="maxPlayers">Players per game <input id="maxPlayers" name="maxPlayers" type="number" min="2" max="8" required></label>
+                <label id="askTimerSetting" for="askSeconds">Ask / guess time (s) <input id="askSeconds" name="askSeconds" type="number" min="5" max="300" required></label>
+                <label id="answerTimerSetting" for="answerSeconds">Answer time (s) <input id="answerSeconds" name="answerSeconds" type="number" min="5" max="300" required></label>
+                <button id="saveSettings" class="secondary hidden">Save settings</button>
+              </fieldset>
+            </form>
+            <p id="settingsHint" class="guess-muted"></p>
+          </section>
+
+          <section id="chatPanel" class="guess-panel" aria-labelledby="chatTitle">
+            <div class="guess-panel-heading"><h2 id="chatTitle">Room chat</h2></div>
+            <div id="chatLog" class="guess-chat" role="log" aria-labelledby="chatTitle"></div>
+            <p id="chatHint" class="guess-muted hidden">Spectators can read chat during the round.</p>
+            <form id="chatForm" class="guess-inline">
+              <input id="chatInput" maxlength="180" aria-label="Chat message" placeholder="Message the room" required>
+              <button class="secondary">Send</button>
+            </form>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="turnDialog" class="guess-turn-dialog" aria-labelledby="dialogTitle">
+    <div class="guess-dialog-header">
+      <h2 id="dialogTitle" tabindex="-1">Your turn!</h2>
+      <span id="dialogClock" class="guess-clock" role="timer" aria-label="Time remaining"></span>
+    </div>
+    <div id="turnActions" class="guess-turn-actions">
+      <div id="verbalActions" class="hidden">
+        <p>Ask a yes-or-no question out loud. After everyone answers, enter a guess or pass.</p>
+        <button id="passBtn" type="button" class="secondary">Pass turn</button>
+      </div>
+      <form id="questionForm">
+        <label for="questionInput">Ask a yes-or-no question</label>
+        <div class="guess-inline">
+          <input id="questionInput" maxlength="180" minlength="3" placeholder="Does my character use a sword?" required>
+          <button>Enter</button>
+        </div>
+      </form>
+      <form id="guessForm">
+        <label for="guessInput">Guess your character</label>
+        <div class="guess-inline">
+          <input id="guessInput" maxlength="60" placeholder="Character name" required>
+          <button class="secondary">Guess</button>
+        </div>
+      </form>
+    </div>
+    <p id="dialogQuestion" class="guess-dialog-question"></p>
+    <p id="dialogProgress" class="guess-muted"></p>
+    <ul id="dialogAnswers" class="guess-answers"></ul>
+    <p id="dialogNote" class="guess-muted"></p>
+    <p id="dialogFeedback" class="guess-feedback" role="status"></p>
+    <button id="closeTurn" type="button" class="secondary">View match</button>
+  </dialog>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>NEXUS <span class="footer-tagline">A small hub for big rivalries.</span></div>
+      <nav class="footer-links" aria-label="Legal and policies">
+        <a href="/legal.html#privacy">Privacy Policy</a><a href="/legal.html#terms">Terms of Service</a>
+        <a href="/legal.html#community">Community Guidelines</a><a href="/legal.html#purchases">Purchases &amp; Refunds</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

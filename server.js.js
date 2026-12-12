@@ -17,15 +17,31 @@ const app = express();
 app.set("trust proxy", 1);
 const server = http.createServer(app);
 const io = new Server(server);
+require("./junkyard-room")(io);
 const PORT = process.env.PORT || 3000;
-// Never expose private account storage or server/configuration files through static hosting.
-app.use((req, res, next) => {
-  const blockedFiles = new Set(["accounts.json", "server.js.js", "package.json", "render.yaml", "readme.md", ".gitignore"]);
-  const requestedFile = path.posix.basename(req.path).toLowerCase();
-  if (blockedFiles.has(requestedFile) || /^\/(docs|scripts|\.github)(\/|$)/i.test(req.path)) return res.sendStatus(404);
-  next();
-});
-app.use(express.static(__dirname, { dotfiles: "deny" }));
+const publicFiles = [
+  "index.html", "account.html", "character-guess.html", "legal.html", "pokemon.html",
+  "styles.css", "character-guess.css", "character-guess.js",
+  "music-credits.html", "music-guessing.html", "music-guessing.css", "music-guessing.js"
+];
+for (const file of publicFiles) {
+  app.get("/" + file, (_req, res) => res.sendFile(path.join(__dirname, file)));
+}
+app.get("/", (_req, res) => res.sendFile(path.join(__dirname, "index.html")));
+app.get(["/jeopardy", "/jeopardy.html"], (_req, res) => res.sendFile(path.join(__dirname, "jeopardy.html")));
+app.get("/jeopardy.js", (_req, res) => res.sendFile(path.join(__dirname, "jeopardy.js")));
+app.get("/jeopardy.css", (_req, res) => res.sendFile(path.join(__dirname, "jeopardy.css")));
+app.get("/junkyard-magnets", (_req, res) => res.sendFile(path.join(__dirname, "junkyard-magnets.html")));
+app.get("/junkyard-magnets-menu.js", (_req, res) => res.sendFile(path.join(__dirname, "junkyard-magnets-menu.js")));
+if (!process.env.VERCEL) {
+  const junkyardFiles = path.join(__dirname, "games", "junkyard-magnets");
+  app.get("/games/junkyard-magnets/index.wasm", (_req, res) => {
+    res.sendFile(path.join(junkyardFiles, "index.wasm.br"), {
+      headers: { "Content-Type": "application/wasm", "Content-Encoding": "br" }
+    });
+  });
+  app.use("/games/junkyard-magnets", express.static(junkyardFiles));
+}
 app.get("/health", (_req, res) => res.status(200).json({ status: "ok", app: "Nexus" }));
 // Basic Nexus accounts. Set DATABASE_URL to a persistent PostgreSQL database in production.
 const ACCOUNT_FILE = path.join(__dirname, "accounts.json");
@@ -128,6 +144,9 @@ function setSessionCookie(res, account) {
 }
 function clearSessionCookie(res) { res.setHeader("Set-Cookie", "nexus_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0"+(process.env.NODE_ENV==="production" ? "; Secure" : "")); }
 app.use(express.json({ limit: "1.5mb" }));
+const { createMusicGame } = require("./music/game");
+app.use("/api/music", createMusicGame({ pool: pgPool, accountsReady, accountFromRequest, rateLimit: authRateLimit }));
+app.get("/music-guessing", (_req, res) => res.sendFile(path.join(__dirname, "music-guessing.html")));
 app.get("/account", (_req,res)=>res.sendFile(path.join(__dirname,"account.html")));
 app.get("/api/auth/me", async (req,res)=>{ try { const a=await accountFromRequest(req); if(!a)return res.status(401).json({error:"Not signed in."}); res.json({account:publicAccount(a)}); } catch(e) { console.error("Account lookup failed",e);res.status(500).json({error:"Account service unavailable."}); }});
 async function sendVerificationEmail({ to, verifyUrl }) {
@@ -347,74 +366,17 @@ app.post("/api/friends/:id/remove", async (req,res)=>{
 
 app.post("/api/auth/logout", (_req,res)=>{clearSessionCookie(res);res.json({ok:true});});
 
-app.get("/", (_req, res) => res.sendFile(path.join(__dirname, "index.html")));
 app.get("/pokemon-move-battle", (_req, res) => res.sendFile(path.join(__dirname, "pokemon.html")));
-app.get("/jeopardy", (_req, res) => res.sendFile(path.join(__dirname, "jeopardy.html")));
 app.get("/character-guess", (_req, res) => res.sendFile(path.join(__dirname, "character-guess.html")));
 
 const onlineAccountSockets = new Map();
 const rooms = Object.create(null);
-const guessRooms = Object.create(null);
-const characters = [
- {name:"Pikachu",genre:"Anime",franchise:"Pokémon"},{name:"Ash Ketchum",genre:"Anime",franchise:"Pokémon"},{name:"Mewtwo",genre:"Anime",franchise:"Pokémon"},
- {name:"Mario",genre:"Video Games",franchise:"Nintendo"},{name:"Link",genre:"Video Games",franchise:"Nintendo"},{name:"Kirby",genre:"Video Games",franchise:"Nintendo"},{name:"Samus Aran",genre:"Video Games",franchise:"Nintendo"},
- {name:"Sonic",genre:"Video Games",franchise:"Sonic"},{name:"Tails",genre:"Video Games",franchise:"Sonic"},{name:"Knuckles",genre:"Video Games",franchise:"Sonic"},
- {name:"Steve",genre:"Video Games",franchise:"Minecraft"},{name:"Alex",genre:"Video Games",franchise:"Minecraft"},
- {name:"Spider-Man",genre:"Comics",franchise:"Marvel"},{name:"Iron Man",genre:"Movies",franchise:"Marvel"},{name:"Black Panther",genre:"Movies",franchise:"Marvel"},{name:"Thor",genre:"Comics",franchise:"Marvel"},
- {name:"Batman",genre:"Comics",franchise:"DC"},{name:"Superman",genre:"Comics",franchise:"DC"},{name:"Wonder Woman",genre:"Comics",franchise:"DC"},{name:"The Flash",genre:"TV",franchise:"DC"},
- {name:"Darth Vader",genre:"Movies",franchise:"Star Wars"},{name:"Luke Skywalker",genre:"Movies",franchise:"Star Wars"},{name:"Yoda",genre:"Movies",franchise:"Star Wars"},
- {name:"SpongeBob SquarePants",genre:"Cartoons",franchise:"Nickelodeon"},{name:"Patrick Star",genre:"Cartoons",franchise:"Nickelodeon"},
- {name:"Shrek",genre:"Movies",franchise:"DreamWorks"},{name:"Po",genre:"Movies",franchise:"DreamWorks"},
- {name:"Elsa",genre:"Movies",franchise:"Disney"},{name:"Mickey Mouse",genre:"Cartoons",franchise:"Disney"},
- {name:"Naruto Uzumaki",genre:"Anime",franchise:"Anime"},{name:"Goku",genre:"Anime",franchise:"Anime"},{name:"Sailor Moon",genre:"Anime",franchise:"Anime"},
- {name:"Wednesday Addams",genre:"TV",franchise:"Wednesday"},{name:"Eleven",genre:"TV",franchise:"Stranger Things"}
-];
 function generateRoomCode(pool) { let code; do { code=String(Math.floor(10000+Math.random()*90000)); } while(pool[code]); return code; }
 function cleanName(value) { return String(value || "").trim().slice(0,20); }
 function publicPlayers(room) { return room.players.map(p=>({id:p.id,username:p.username,avatarData:p.avatarData||null})); }
 function clearRoomTimer(room) { if(room.timerInterval) clearInterval(room.timerInterval); }
 function endRoomIfEmpty(code, pool) { const room=pool[code]; if(room && room.players.length===0){clearRoomTimer(room);delete pool[code];} }
-function filteredCharacters(filters) {
- let pool=characters.filter(c=>(!filters.genre||filters.genre==="all"||c.genre===filters.genre)&&(!filters.franchise||filters.franchise==="all"||c.franchise===filters.franchise));
- return pool.length ? pool : characters;
-}
-function assignCharacters(room) {
- const pool=filteredCharacters(room.filters);
- room.players.forEach((p,i)=>{p.character=pool[(Math.floor(Math.random()*pool.length)+i)%pool.length].name;});
-}
-function nextGuessTurn(room) {
- if(!room.players.length)return;
- for(let step=1;step<=room.players.length;step++){
-   const idx=(room.currentTurn+step)%room.players.length;
-   if(!room.players[idx].solved){room.currentTurn=idx;return;}
- }
- room.finished=true;
-}
-function sendGuessState(code) {
- const room=guessRooms[code];if(!room)return;
- room.players.forEach(player=>{
-   const otherCharacters=room.players.filter(p=>p.id!==player.id).map(p=>({id:p.id,username:p.username,character:p.character||"Waiting…",solved:!!p.solved}));
-   const current=room.players[room.currentTurn];
-   const pending=room.pendingQuestion;
-   const answers=pending?Object.values(pending.answers):[];
-   io.to(player.id).emit("guessState",{
-     players:publicPlayers(room),filters:room.filters,mode:room.mode||'online',started:room.started,hostId:room.players[0]?.id,myCharacter:room.started?player.character:null,otherCharacters,
-     currentTurnId:current?.id||null,currentTurnUsername:room.started?current?.username||null:null,isMyTurn:room.started&&!!current&&current.id===player.id&&!player.solved,
-     solved:!!player.solved,finished:!!room.finished,
-     pendingQuestion:pending?{question:pending.question,askerId:pending.askerId,askerUsername:pending.askerUsername,answers:answers.map(a=>({username:a.username,answer:a.answer})),required:room.players.filter(p=>p.id!==pending.askerId&&!p.solved).length,myAnswer:pending.answers[player.id]?.answer||null}:null
-   });
- });
-}
-function finishQuestion(code) {
- const room=guessRooms[code];if(!room||!room.pendingQuestion)return;
- const pending=room.pendingQuestion;
- const eligible=room.players.filter(p=>p.id!==pending.askerId&&!p.solved);
- if(eligible.some(p=>!pending.answers[p.id]))return;
- io.to("guess:"+code).emit("guessQuestionResult",{askerUsername:pending.askerUsername,question:pending.question,answers:eligible.map(p=>({username:p.username,answer:pending.answers[p.id].answer}))});
- room.pendingQuestion=null;
- nextGuessTurn(room);
- sendGuessState(code);
-}
+const attachGuessEvents = require("./character-room")(io, { generateRoomCode, cleanName });
 io.use(async (socket, next) => {
   try {
     const account = await accountFromRequest({headers:{cookie:socket.handshake.headers.cookie||""}});
@@ -428,6 +390,7 @@ io.use(async (socket, next) => {
   next();
 });
 io.on("connection", socket => {
+ attachGuessEvents(socket);
  if(socket.data.accountId){const id=socket.data.accountId;onlineAccountSockets.set(id,(onlineAccountSockets.get(id)||0)+1);}
  socket.on("createRoom", data => {
    const username=cleanName(socket.data.accountUsername || data.username); if(!username){socket.emit("errorMessage","Enter a username.");return;} const resumeToken=String(data.resumeToken||""); if(!resumeToken){socket.emit("errorMessage","Session token missing; refresh and try again.");return;}
@@ -456,11 +419,7 @@ io.on("connection", socket => {
      socket.emit("roomResumed",{game:"pokemon",roomCode:code,username:player.username,playerNumber:room.players.indexOf(player),players:publicPlayers(room),currentPlayer:room.currentPlayer,usedMoves:room.usedMoves,timer:room.timer,timerStarted:room.timerStarted,gameStarted:room.gameStarted,gameOver:room.gameOver});
      io.to(code).emit("updatePlayers",publicPlayers(room));
      if(room.gameStarted)socket.emit("gameStart",{currentPlayer:room.currentPlayer,currentUsername:room.players[room.currentPlayer]?.username||"",timer:room.timer});
-   } else if(data.game==="character"){
-     const room=guessRooms[code];if(!room)return;const player=room.players.find(p=>p.resumeToken===token);if(!player)return;
-     const oldId=player.id;if(player.disconnectTimer)clearTimeout(player.disconnectTimer);player.disconnectTimer=null;player.id=socket.id;if(socket.data.accountId){player.accountId=socket.data.accountId;player.avatarData=socket.data.avatarData||null;}
-     if(room.pendingQuestion){if(room.pendingQuestion.askerId===oldId)room.pendingQuestion.askerId=socket.id;if(room.pendingQuestion.answers[oldId]){room.pendingQuestion.answers[socket.id]=room.pendingQuestion.answers[oldId];delete room.pendingQuestion.answers[oldId];}}
-     socket.join("guess:"+code);socket.emit("guessJoinSuccess",{roomCode:code,players:publicPlayers(room),filters:room.filters,mode:room.mode||'online',myCharacter:room.started?player.character:null});sendGuessState(code);
+
    }
  });
  socket.on("startTimer", roomCode => {
@@ -477,92 +436,15 @@ io.on("connection", socket => {
    room.usedMoves.push(move);room.currentPlayer=(room.currentPlayer+1)%room.players.length;room.timer=60;
    io.to(data.roomCode).emit("moveAccepted",{move,usedMoves:room.usedMoves,currentPlayer:room.currentPlayer,currentUsername:room.players[room.currentPlayer].username,timer:room.timer});
  });
- socket.on("createGuessRoom", data => {
-   const username=cleanName(socket.data.accountUsername || data.username);if(!username){socket.emit("errorMessage","Enter a name first.");return;} const resumeToken=String(data.resumeToken||"");if(!resumeToken){socket.emit("errorMessage","Session token missing; refresh and try again.");return;}
-   const roomCode=generateRoomCode(guessRooms);const filters={genre:String(data.genre||"all"),franchise:String(data.franchise||"all")};
-   guessRooms[roomCode]={roomCode,players:[{id:socket.id,username,resumeToken,accountId:socket.data.accountId||null,avatarData:socket.data.avatarData||null,disconnectTimer:null,character:null,solved:false}],maxPlayers:Math.max(2,Math.min(8,Number(data.maxPlayers)||2)),filters,mode:data.mode==='local'?'local':'online',started:false,finished:false,currentTurn:0,pendingQuestion:null,guessed:new Set()};
-   socket.join("guess:"+roomCode);socket.emit("guessRoomCreated",{roomCode,players:publicPlayers(guessRooms[roomCode]),filters,myCharacter:null});sendGuessState(roomCode);
- });
- socket.on("joinGuessRoom", data => {
-   const roomCode=String(data.roomCode||"").trim().toUpperCase();const room=guessRooms[roomCode];const username=cleanName(socket.data.accountUsername || data.username);
-   if(!/^\d{5}$/.test(roomCode)){socket.emit("errorMessage","Enter the 5-digit room code shown by the host.");return;}if(!room){socket.emit("errorMessage","Room not found. Check the code and make sure the host is still in the room.");return;}if(!username){socket.emit("errorMessage","Enter a name first.");return;}
-   if(room.started){socket.emit("errorMessage","This round has already started.");return;}
-   if(room.players.length>=room.maxPlayers){socket.emit("errorMessage","Room is full.");return;}
-   if(room.players.some(p=>p.username.toLowerCase()===username.toLowerCase())){socket.emit("errorMessage","That name is already in the room.");return;}
-   room.players.push({id:socket.id,username,resumeToken:String(data.resumeToken||""),accountId:socket.data.accountId||null,avatarData:socket.data.avatarData||null,disconnectTimer:null,character:null,solved:false});socket.join("guess:"+roomCode);
-   if(room.mode!=='local'&&room.players.length>=2){room.started=true;assignCharacters(room);}
-   socket.emit("guessJoinSuccess",{roomCode,players:publicPlayers(room),filters:room.filters,mode:room.mode||'online',myCharacter:room.started?room.players.find(p=>p.id===socket.id).character:null});sendGuessState(roomCode);
-   io.to("guess:"+roomCode).emit("guessChat",{username:"Nexus",message:room.started?"Round started! Your character is assigned. Ask questions and make a guess.":"Waiting for another player."});
- });
- socket.on("startLocalGuessRound", data => {
- const code=String(data.roomCode||"");const room=guessRooms[code];
- if(!room||room.mode!=="local"||room.started||room.players[0]?.id!==socket.id)return;
- if(room.players.length<2){socket.emit("errorMessage","At least two players are required.");return;}
- room.started=true;room.currentTurn=0;assignCharacters(room);sendGuessState(code);
- });
- socket.on("passLocalGuessTurn", data => {
- const code=String(data.roomCode||"");const room=guessRooms[code];
- if(!room||room.mode!=="local"||!room.started||room.finished||room.pendingQuestion)return;
- if(room.players[room.currentTurn]?.id!==socket.id)return;
- nextGuessTurn(room);sendGuessState(code);
- });
- socket.on("askGuessQuestion", data => {
-   const code=String(data.roomCode||"");const room=guessRooms[code];
-   if(!room||room.mode==='local'||!room.started||room.finished)return;
-   const player=room.players.find(p=>p.id===socket.id);
-   if(!player||player.solved)return;
-   if(room.pendingQuestion){socket.emit("errorMessage","Finish answering the current question first.");return;}
-   if(room.players[room.currentTurn]?.id!==socket.id){socket.emit("errorMessage","Wait for your turn to ask a question.");return;}
-   const question=String(data.question||"").trim().slice(0,180);
-   if(!question||question.length<3){socket.emit("errorMessage","Type a question first.");return;}
-   room.pendingQuestion={askerId:socket.id,askerUsername:player.username,question,answers:Object.create(null)};
-   io.to("guess:"+code).emit("guessQuestion",{askerUsername:player.username,question});
-   sendGuessState(code);
-   if(room.players.filter(p=>p.id!==socket.id&&!p.solved).length===0)finishQuestion(code);
- });
- socket.on("answerGuessQuestion", data => {
-   const code=String(data.roomCode||"");const room=guessRooms[code];if(!room||!room.pendingQuestion||room.finished)return;
-   const player=room.players.find(p=>p.id===socket.id);if(!player||player.solved||player.id===room.pendingQuestion.askerId)return;
-   if(room.pendingQuestion.answers[socket.id]){socket.emit("errorMessage","You already answered this question.");return;}
-   const answer=String(data.answer||"");
-   if(!["Yes","No","Not sure"].includes(answer)){socket.emit("errorMessage","Choose Yes, No, or Not sure.");return;}
-   room.pendingQuestion.answers[socket.id]={username:player.username,answer};
-   io.to("guess:"+code).emit("guessAnswerProgress",{count:Object.keys(room.pendingQuestion.answers).length,required:room.players.filter(p=>p.id!==room.pendingQuestion.askerId&&!p.solved).length});
-   finishQuestion(code);
-   sendGuessState(code);
- });
- socket.on("guessChat", data => {
-   const room=guessRooms[data.roomCode];if(!room||!room.players.some(p=>p.id===socket.id))return;
-   const message=String(data.message||"").trim().slice(0,180);if(!message)return;
-   const player=room.players.find(p=>p.id===socket.id);io.to("guess:"+data.roomCode).emit("guessChat",{username:player.username,message});
- });
- socket.on("guessCharacter", data => {
-   const code=String(data.roomCode||"");const room=guessRooms[code];if(!room||!room.started||room.finished)return;
-   const player=room.players.find(p=>p.id===socket.id);if(!player||player.solved)return;
-   if(room.pendingQuestion){socket.emit("errorMessage","Wait until the current question is answered.");return;}
-   if(room.players[room.currentTurn]?.id!==socket.id){socket.emit("errorMessage","Wait for your turn to guess.");return;}
-   const guess=String(data.guess||"").trim();if(!guess)return;
-   const correct=player.character.toLowerCase()===guess.toLowerCase();
-   socket.emit("guessResult",{correct,character:correct?player.character:undefined});
-   if(correct){
-     player.solved=true;
-     io.to("guess:"+code).emit("guessWinner",{username:player.username,character:player.character});
-     if(room.players.every(p=>p.solved)){room.finished=true;io.to("guess:"+code).emit("guessGameOver",{message:"Everyone guessed their character!"});}
-   }else{
-     io.to("guess:"+code).emit("guessChat",{username:"Nexus",message:player.username+" made an incorrect guess."});
-   }
-   if(!room.finished)nextGuessTurn(room);
-   sendGuessState(code);
- });
  socket.on("disconnect", () => {
    if(socket.data.accountId){const id=socket.data.accountId;const count=onlineAccountSockets.get(id)||0;if(count<=1)onlineAccountSockets.delete(id);else onlineAccountSockets.set(id,count-1);}
    for(const code of Object.keys(rooms)){const room=rooms[code];const player=room.players.find(p=>p.id===socket.id);if(!player)continue;
      player.disconnectTimer=setTimeout(()=>{const i=room.players.findIndex(p=>p===player&&p.id===socket.id);if(i<0)return;room.players.splice(i,1);io.to(code).emit("errorMessage",player.username+" disconnected.");io.to(code).emit("updatePlayers",publicPlayers(room));if(room.currentPlayer>=room.players.length)room.currentPlayer=0;endRoomIfEmpty(code,rooms);},60000);
    }
-   for(const code of Object.keys(guessRooms)){const room=guessRooms[code];const player=room.players.find(p=>p.id===socket.id);if(!player)continue;
-     player.disconnectTimer=setTimeout(()=>{const i=room.players.findIndex(p=>p===player&&p.id===socket.id);if(i<0)return;const name=player.username;room.players.splice(i,1);if(i<room.currentTurn)room.currentTurn--;if(room.currentTurn>=room.players.length)room.currentTurn=0;if(room.pendingQuestion){delete room.pendingQuestion.answers[socket.id];if(room.pendingQuestion.askerId===socket.id){room.pendingQuestion=null;io.to("guess:"+code).emit("guessChat",{username:"Nexus",message:"The question was cancelled because its asker disconnected."});}else finishQuestion(code);}io.to("guess:"+code).emit("guessChat",{username:"Nexus",message:name+" disconnected."});if(!room.players.length){delete guessRooms[code];return;}if(room.players.filter(p=>!p.solved).length<=1&&room.started){room.finished=true;io.to("guess:"+code).emit("guessGameOver",{message:"The round has ended because only one player remains."});}sendGuessState(code);},60000);
-   }
- });;
+
+ });
 });
-if(require.main===module)server.listen(PORT,()=>console.log("Nexus server listening on port "+PORT));
-module.exports=app;
+if (require.main === module) {
+  server.listen(PORT,()=>console.log("Nexus server listening on port "+PORT));
+}
+module.exports = server;

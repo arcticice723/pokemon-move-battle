@@ -1,20 +1,10 @@
 {
-  "rewrites": [
-    {
-      "source": "/",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/pokemon-move-battle",
-      "destination": "/pokemon.html"
-    },
-    {
-      "source": "/character-guess",
-      "destination": "/character-guess.html"
-    },
-    {
-      "source": "/account",
-      "destination": "/account.html"
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "express",
+  "buildCommand": "node scripts/build-vercel-assets.js",
+  "functions": {
+    "server.js": {
+      "includeFiles": "{*.html,*.css,character-guess.js,music-guessing.js,junkyard-magnets-menu.js,jeopardy.js,music/clips/*.mp3}"
     }
-  ]
+  }
 }

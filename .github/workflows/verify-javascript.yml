@@ -12,6 +12,12 @@ jobs:
         with:
           node-version: 22
       - name: Check server syntax
-        run: node --check server.js.js
+        run: |
+          node --check server.js.js
+          node --check character-room.js
+          node --check character-guess.js
+          node --check music/game.js
+          node --check music/catalog.js
+          node --check music-guessing.js
       - name: Check inline HTML scripts
         run: node scripts/check-inline-scripts.js
