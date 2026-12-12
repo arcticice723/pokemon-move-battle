@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090d18"><title>Scattergories — Nexus</title>
+<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/scattergories.css"></head>
+<body><header class="container topbar"><a class="brand" href="/"><span class="brand-mark">N</span>NEXUS</a><nav class="nav"><a href="/">All games</a></nav></header>
+<main class="container scatter">
+<section class="panel" id="menu"><div class="eyebrow">Word party game</div><h1>Scattergories</h1>
+<p>Think of an answer for every category that begins with the round's letter. Unique answers score a point; duplicates score zero.</p>
+<div class="mode-row"><button type="button" class="button" id="localMode">Local · nearby friends</button><button type="button" class="button secondary" id="onlineMode">Online · remote friends</button></div>
+<p id="modeHelp" class="muted">Local: each person joins the same room from their own phone or computer. All devices need access to the Nexus server.</p>
+<label>Your name<input id="playerName" maxlength="48" autocomplete="nickname" placeholder="Player name"></label>
+<div class="mode-row"><button class="button" id="create" type="button">Create room</button></div>
+<div class="join-row"><label>Join with a room code<input id="joinCode" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="5-digit code"></label><button class="button secondary" id="join" type="button">Join room</button></div>
+</section>
+<section id="game" hidden>
+<div class="game-heading"><div><div class="eyebrow">Scattergories · <span id="modeLabel"></span></div><h1 id="gameTitle">Lobby</h1><p id="roomLabel"></p></div>
+<button class="button secondary" id="leave" type="button">Leave room</button></div>
+<div class="panel room-bar"><div><span class="muted">Room code</span><div class="code-display" id="code"></div></div><button class="button secondary" id="copy" type="button">Copy invite</button><span id="timer" class="clock" aria-live="off"></span></div>
+<div id="lobby" class="panel"><h2>Ready to play?</h2><p>Share your code. Each player uses their own device and keeps their answers private until the round ends.</p><div class="mode-row"><label>Round timer <select id="duration"><option value="60">60 seconds</option><option value="90" selected>90 seconds</option><option value="120">120 seconds</option><option value="180">180 seconds</option></select></label><button class="button" id="start" type="button">Start round</button></div></div>
+<div id="play" class="panel" hidden><div class="round-header"><span>Round <strong id="roundNumber"></strong></span><div class="letter">Letter <strong id="letter"></strong></div></div>
+<p>Fill in answers starting with <strong id="letterHint"></strong>. Your responses save automatically until you submit or time runs out.</p>
+<form id="answerForm"><div id="questions" class="questions"></div><button class="button" id="submit" type="submit">Submit answers</button></form><p id="submitted" hidden>Answers submitted. Waiting for other players or the timer.</p></div>
+<div id="results" class="panel" hidden><h2>Round results</h2><p>1 point for each answer starting with the letter that no other player submitted. Different spellings of the same answer may need a group ruling.</p><div id="resultRows"></div><button class="button" id="next" type="button">Next round</button></div>
+<div class="panel"><h2>Players &amp; scores</h2><div id="players"></div></div>
+</section><p id="feedback" class="feedback" role="status"></p>
+</main><script src="/socket.io/socket.io.js"></script><script src="/scattergories.js"></script></body></html>
