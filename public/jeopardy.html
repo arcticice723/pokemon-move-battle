@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090d18">
+  <title>Nexus Trivia</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/jeopardy.css">
+  <script src="/jeopardy.js" defer></script>
+</head>
+<body>
+  <header class="container topbar">
+    <a class="brand" href="/"><span class="brand-mark">N</span>NEXUS</a>
+    <a href="/#games">All games</a>
+  </header>
+  <main class="container trivia">
+    <div class="trivia-header">
+      <div>
+        <h1>Trivia</h1>
+        <p>Host a game for players or teams on this screen.</p>
+      </div>
+      <div class="form-actions">
+        <button id="setup-button" type="button">New game</button>
+        <button id="rename-button" class="secondary" type="button">Edit names</button>
+        <button id="edit-button" class="secondary" type="button">Edit board</button>
+        <button id="save-button" class="secondary" type="button">Save game</button>
+        <button id="load-button" class="secondary" type="button">Load saved game</button>
+      </div>
+    </div>
+    <p id="status" class="trivia-status" role="status"></p>
+    <section aria-labelledby="scores-heading">
+      <h2 id="scores-heading">Scoreboard</h2>
+      <p id="turn-status" class="trivia-turn" role="status"></p>
+      <p id="winner" class="trivia-status" role="status" hidden></p>
+      <div id="scores" class="trivia-scores" aria-live="polite"></div>
+    </section>
+    <section aria-labelledby="board-heading">
+      <div class="trivia-section">
+        <h2 id="board-heading">Clue board</h2>
+        <span id="progress"></span>
+      </div>
+      <div class="trivia-scroll" tabindex="0" role="region" aria-label="Trivia categories">
+        <div id="board" class="trivia-board"></div>
+      </div>
+      <button id="final-button" class="trivia-final" type="button">Final round</button>
+    </section>
+  </main>
+
+  <dialog id="setup" aria-labelledby="setup-title">
+    <form id="setup-form">
+      <h2 id="setup-title">New game</h2>
+      <p>Start with fresh scores and keep your current clues.</p>
+      <div class="form-grid">
+        <label>Play as <select id="mode"><option value="Player">Individuals</option><option value="Team">Teams</option></select></label>
+        <label>Number of entrants
+          <select id="count">
+            <option>1</option><option selected>2</option><option>3</option><option>4</option>
+            <option>5</option><option>6</option><option>7</option><option>8</option>
+          </select>
+        </label>
+      </div>
+      <div id="names" class="form-grid"></div>
+      <div class="form-actions">
+        <button type="submit">Start game</button>
+        <button class="secondary" type="button" data-close>Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="rename" aria-labelledby="rename-title">
+    <form id="rename-form">
+      <h2 id="rename-title">Edit names</h2>
+      <div id="rename-fields" class="form-grid"></div>
+      <div class="form-actions">
+        <button type="submit">Save names</button>
+        <button class="secondary" type="button" data-close>Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="edit-form">
+      <h2 id="editor-title">Edit board</h2>
+      <div class="form-grid">
+        <label>Category <select id="category"></select></label>
+        <label>Clue <select id="edit-value"></select></label>
+      </div>
+      <label>Category name <input id="category-name" maxlength="45"></label>
+      <label>Clue <textarea id="edit-question" rows="3" maxlength="1000"></textarea></label>
+      <label>Answer <textarea id="edit-answer" rows="2" maxlength="500"></textarea></label>
+      <div class="form-grid">
+        <div>
+          <label>Clue image <input id="edit-image" type="file" accept="image/*"></label>
+          <button id="remove-image" class="secondary" type="button" hidden>Remove image</button>
+        </div>
+        <div>
+          <label>Clue audio <input id="edit-audio" type="file" accept="audio/*"></label>
+          <button id="remove-audio" class="secondary" type="button" hidden>Remove audio</button>
+        </div>
+      </div>
+      <p id="media-status" role="status"></p>
+      <div class="form-actions">
+        <button type="submit">Apply changes</button>
+        <button class="secondary" type="button" data-close>Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="play" aria-labelledby="play-title">
+    <h2 id="play-title"></h2>
+    <form id="wager-form" hidden>
+      <p>Enter everyone’s wager before opening the final clue.</p>
+      <div id="wagers" class="form-grid"></div>
+      <button type="submit">Open final clue</button>
+    </form>
+    <div id="clue-content" hidden>
+      <p id="clue-turn" class="trivia-turn"></p>
+      <p id="question" class="trivia-question"></p>
+      <div id="media"></div>
+      <p id="answer" class="trivia-answer" hidden></p>
+      <button id="reveal" class="secondary" type="button">Reveal answer</button>
+      <form id="score-form" hidden>
+        <div class="form-actions">
+          <button type="submit" value="1">Correct</button>
+          <button class="secondary" type="submit" value="-1">Incorrect</button>
+          <button class="secondary" type="submit" value="0">Pass clue</button>
+        </div>
+      </form>
+      <form id="final-form" hidden>
+        <p>Mark everyone who answered correctly.</p>
+        <div id="results" class="form-grid"></div>
+        <button type="submit">Finish game</button>
+      </form>
+    </div>
+    <button class="secondary trivia-close" type="button" data-close>Back to board</button>
+  </dialog>
+</body>
+</html>
