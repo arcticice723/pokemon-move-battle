@@ -347,7 +347,9 @@ app.post("/api/friends/:id/remove", async (req,res)=>{
 
 app.post("/api/auth/logout", (_req,res)=>{clearSessionCookie(res);res.json({ok:true});});
 
+app.get("/", (_req, res) => res.sendFile(path.join(__dirname, "index.html")));
 app.get("/pokemon-move-battle", (_req, res) => res.sendFile(path.join(__dirname, "pokemon.html")));
+app.get("/jeopardy", (_req, res) => res.sendFile(path.join(__dirname, "jeopardy.html")));
 app.get("/character-guess", (_req, res) => res.sendFile(path.join(__dirname, "character-guess.html")));
 
 const onlineAccountSockets = new Map();
