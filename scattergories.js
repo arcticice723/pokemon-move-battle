@@ -1,6 +1,6 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const socket=io({transports:["websocket","polling"]});
+const socket=io({\n  path: location.hostname.endsWith(".vercel.app") ? "/api/scatter/socket.io" : "/socket.io",\n  transports:["websocket"],\n  timeout:8000\n});
 const storageKey="nexusScatterSession";
 let mode="local", state=null,token="",saveTimer=null,serverOffset=0;
 const show=(id,visible)=>$(id).hidden=!visible;
@@ -144,7 +144,7 @@ socket.on("scatterState",next=>{
 socket.on("scatterError",message);
 socket.on("scatterResumeFailed",()=>{clearSession();message("Your previous room is no longer available.");});
 socket.on("scatterSessionMoved",()=>{clearSession();message("This session was opened on another device.");});
-socket.on("disconnect",()=>message("Connection lost. Trying to reconnect…"));
+socket.on("disconnect",()=>message("Connection lost. Trying to reconnect…"));\nsocket.on("connect_error",()=>message("Unable to connect to the multiplayer server. Please try again or check the deployment."));
 const room=new URLSearchParams(location.search).get("room");
 if(room&&/^\d{5}$/.test(room)){$("joinCode").value=room;}
 if(!session()){show("menu",true);show("game",false);}
