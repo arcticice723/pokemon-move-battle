@@ -1,36 +1,34 @@
 const assert = require("node:assert/strict");
-const base = new URL("/socket.io/?EIO=4&transport=polling", process.argv[2] || "http://localhost:3000");
-
-async function request(url, options) {
-  const response = await fetch(url, { ...options, signal: AbortSignal.timeout(15000) });
-  assert.equal(response.status, 200);
-  return response.text();
-}
+const path = require("node:path");
+const { once, on, EventEmitter } = require("node:events");
+const io = require(path.join(path.dirname(require.resolve("socket.io")), "../client-dist/socket.io.js"));
+const base = process.argv[2] || "http://localhost:3000";
 
 async function connect() {
-  const handshake = await request(base);
-  const url = new URL(base);
-  url.searchParams.set("sid", JSON.parse(handshake.slice(1)).sid);
-  const post = body => request(url, { method: "POST", body });
-  const queue = [];
-  async function read(name) {
-    while (true) {
-      if (!queue.length) queue.push(...(await request(url)).split(String.fromCharCode(30)));
-      const packet = queue.shift();
-      if (packet === "2") await post("3");
-      if (packet.startsWith("40") && name === "connect") return JSON.parse(packet.slice(2));
-      if (packet.startsWith("42")) {
-        const [event, data] = JSON.parse(packet.slice(2));
-        if (event === "guessRoomError") throw Error(data);
-        if (event === name) return data;
-      }
-    }
-  }
-  await post("40");
-  const { sid: id } = await read("connect");
-  return { id, read, send: (name, data) => post("42" + JSON.stringify([name, data])), close: () => post("41") };
+  const socket = io(base, { transports: ["websocket"], forceNew: true, reconnection: false, autoConnect: false });
+  const events = new EventEmitter();
+  const states = on(events, "guessState");
+  const entries = on(events, "guessRoomEntered");
+  socket.onAny((event, data) => events.emit(event, data));
+  socket.on("guessRoomError", message => events.emit("error", Error(message)));
+  const connected = once(events, "ready");
+  socket.on("connect", () => events.emit("ready"));
+  socket.on("connect_error", error => events.emit("error", error));
+  socket.connect();
+  await connected;
+  return {
+    id: socket.id,
+    async read(name) {
+      const stream = name === "guessState" ? states : entries;
+      const { value } = await stream.next();
+      return value[0];
+    },
+    send: (name, data) => socket.emit(name, data),
+    close: () => socket.disconnect()
+  };
 }
 
+const timeout = setTimeout(() => { console.error("Room test timed out."); process.exit(1); }, 30000);
 async function checkRound() {
   const host = await connect();
   const guest = await connect();
@@ -59,4 +57,4 @@ async function checkRound() {
   }
 }
 
-checkRound().catch(error => { console.error(error); process.exitCode = 1; });
+checkRound().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => clearTimeout(timeout));

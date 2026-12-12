@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const entryViews = { solo: "soloGame", multiplayer: "multiplayerMenu", create: "createForm", join: "joinForm" };
 let mode = new URLSearchParams(location.search).get("mode");
-const socket = io({ autoConnect: mode !== "solo" });
+const socket = io({ transports: ["websocket"], autoConnect: mode !== "solo" });
 const sessionKey = "nexusCharacterRoom";
 const settingsKeys = ["genre", "franchise", "maxPlayers", "askSeconds", "answerSeconds"];
 let roomCode = "";
