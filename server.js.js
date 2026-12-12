@@ -42,6 +42,10 @@ if (!process.env.VERCEL) {
   });
   app.use("/games/junkyard-magnets", express.static(junkyardFiles));
 }
+for (const file of ["scattergories.html","scattergories.css","scattergories.js"]) {
+  app.get("/" + file, (_req,res) => res.sendFile(path.join(__dirname,file)));
+}
+app.get("/scattergories", (_req,res) => res.sendFile(path.join(__dirname,"scattergories.html")));
 app.get("/health", (_req, res) => res.status(200).json({ status: "ok", app: "Nexus" }));
 // Basic Nexus accounts. Set DATABASE_URL to a persistent PostgreSQL database in production.
 const ACCOUNT_FILE = path.join(__dirname, "accounts.json");
@@ -377,6 +381,7 @@ function publicPlayers(room) { return room.players.map(p=>({id:p.id,username:p.u
 function clearRoomTimer(room) { if(room.timerInterval) clearInterval(room.timerInterval); }
 function endRoomIfEmpty(code, pool) { const room=pool[code]; if(room && room.players.length===0){clearRoomTimer(room);delete pool[code];} }
 const attachGuessEvents = require("./character-room")(io, { generateRoomCode, cleanName });
+const attachScatterEvents = require("./scatter-room")(io);
 io.use(async (socket, next) => {
   try {
     const account = await accountFromRequest({headers:{cookie:socket.handshake.headers.cookie||""}});
@@ -391,6 +396,7 @@ io.use(async (socket, next) => {
 });
 io.on("connection", socket => {
  attachGuessEvents(socket);
+ attachScatterEvents(socket);
  if(socket.data.accountId){const id=socket.data.accountId;onlineAccountSockets.set(id,(onlineAccountSockets.get(id)||0)+1);}
  socket.on("createRoom", data => {
    const username=cleanName(socket.data.accountUsername || data.username); if(!username){socket.emit("errorMessage","Enter a username.");return;} const resumeToken=String(data.resumeToken||""); if(!resumeToken){socket.emit("errorMessage","Session token missing; refresh and try again.");return;}
