@@ -18,6 +18,7 @@ app.set("trust proxy", 1);
 const server = http.createServer(app);
 const io = new Server(server);
 require("./junkyard-room")(io);
+require("./dungeon-room")(io);
 const PORT = process.env.PORT || 3000;
 const publicFiles = [
   "index.html", "account.html", "character-guess.html", "legal.html", "pokemon.html",
@@ -46,6 +47,7 @@ for (const file of ["scattergories.html","scattergories.css","scattergories.js"]
   app.get("/" + file, (_req,res) => res.sendFile(path.join(__dirname,file)));
 }
 app.get("/scattergories", (_req,res) => res.sendFile(path.join(__dirname,"scattergories.html")));
+app.get(["/dungeon-sprint", "/dungeon-sprint.html"], (_req,res) => res.sendFile(path.join(__dirname,"dungeon-sprint.html")));
 app.get("/health", (_req, res) => res.status(200).json({ status: "ok", app: "Nexus" }));
 // Basic Nexus accounts. Set DATABASE_URL to a persistent PostgreSQL database in production.
 const ACCOUNT_FILE = path.join(__dirname, "accounts.json");
