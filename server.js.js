@@ -18,6 +18,7 @@ app.set("trust proxy", 1);
 const server = http.createServer(app);
 const io = new Server(server);
 require("./junkyard-room")(io);
+require("./dungeon-room")(io);
 const PORT = process.env.PORT || 3000;
 const publicFiles = [
   "index.html", "account.html", "character-guess.html", "legal.html", "pokemon.html",
